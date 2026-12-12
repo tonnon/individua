@@ -1,4 +1,4 @@
-import type { User } from '@supabase/supabase-js'
+import type { AuthUser } from '@/features/auth/api'
 import { Link } from '@tanstack/react-router'
 
 import { AvatarFrame } from '@/components/hud/avatar-frame'
@@ -11,7 +11,7 @@ import { levelProgress, rankForLevel } from '@/features/gamification/engine/xp-c
 import { cn } from '@/lib/utils'
 import { useUiStore } from '@/stores/ui'
 
-export function AppSidebar({ user }: { user: User }) {
+export function AppSidebar({ user }: { user: AuthUser }) {
   const sidebarOpen = useUiStore((s) => s.sidebarOpen)
   const setSidebarOpen = useUiStore((s) => s.setSidebarOpen)
   const { data: profile } = useProfile(user.id)

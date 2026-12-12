@@ -24,21 +24,34 @@ produto.
 - **Arena Global** — leaderboard público com opt-out, sem vazar dados sensíveis.
 - **Calendário e Progresso** — visão dia/semana/mês das atividades concluídas e gráfico de
   atividade semanal.
-- **Trello em tempo real** — webhook opcional que credita XP mesmo com o app fechado, com
-  re-verificação anti-forja de cada ação.
+- **Trello simulado** — três boards de exemplo com listas, cards, checklists e comentários;
+  webhook simulado e as mesmas regras anti-farm do sync.
 - **PWA instalável** — funciona como app nativo no desktop/mobile.
+
+## Modo demonstração (sem backend)
+
+O app roda 100% no navegador, sem servidor nem variáveis de ambiente:
+
+- **Dados mockados** em `src/lib/mock/`: um banco local persistido no `localStorage`, criado a
+  partir de um seed com missões, recompensas e duas semanas de histórico. As regras que antes
+  eram RPCs do Postgres (XP, streak, loja, conquistas, missões especiais, ranking) estão em
+  `src/lib/mock/rules.ts`, com testes.
+- **Trello simulado** em `src/features/trello/mock-store.ts`, com a mesma interface da API
+  real (`src/features/trello/api.ts`).
+- **Login simulado**: "Entrar com Google" cria uma sessão local e leva à página inicial.
+- **Restaurar dados de exemplo** em Configurações → Conta apaga o progresso e recria o seed.
 
 ## Stack
 
 | Camada          | Tecnologia                                                           |
-| --------------- | ---------------------------------------------------------------------- |
+| --------------- | -------------------------------------------------------------------- |
 | Frontend        | React 19 · Vite 8 · TypeScript (strict) · TailwindCSS v4 · shadcn/ui |
 | Rotas / dados   | TanStack Router · TanStack Query v5 · Zustand (UI)                   |
 | Animações / DnD | Motion (Framer Motion) · @atlaskit/pragmatic-drag-and-drop           |
-| Backend         | Supabase (Postgres + Auth + RLS + Realtime + Edge Functions)         |
-| Auth            | Login com Google via Supabase Auth (PKCE)                            |
+| Dados           | Banco mock local (`localStorage`), sem backend                       |
+| Auth            | Sessão simulada (botão "Entrar com Google")                          |
 | Testes          | Vitest + Testing Library                                             |
-| Deploy          | Vercel ou Cloudflare Pages                                           |
+| Deploy          | Vercel ou Cloudflare Pages (site estático)                           |
 
 ## Direção de arte
 
@@ -50,12 +63,11 @@ a level up, conquistas e hover no logo. `prefers-reduced-motion` respeitado em t
 
 ## Rodando localmente
 
-Pré-requisito: Node.js 20+ e um projeto Supabase (as migrations estão em `supabase/migrations/`).
+Pré-requisito: Node.js 20+. Não precisa de `.env` nem de conta em nenhum serviço.
 
 ```bash
 npm install
-cp .env.example .env   # credenciais do Supabase (e opcionalmente Trello/Anthropic)
-npm run dev            # http://localhost:5173
+npm run dev   # http://localhost:5173
 ```
 
 ```bash
@@ -89,6 +101,8 @@ os **6 atributos de status** crescem a cada missão concluída e vivem em `/attr
       por missões especiais do Arquiteto, Virtudes por nível, Árvore de Evolução
 - [x] **Fase 9 — Polimento:** webhook em tempo real do Trello, Evolução Chat IA (chat real com
       o Arquiteto), PWA instalável
+- [x] **Fase 10 — Sem backend:** Supabase removido; dados, Trello e login mockados no navegador
+      (o schema SQL antigo continua no histórico do git, commit `e84831f`)
 
 A sidebar também lista uma seção **"Em breve"** (Finanças, Libertar Vícios, Matriz de
 Prioridades, Lembretes, Avatares, Minigame, Zona de Falha etc.) — páginas placeholder para

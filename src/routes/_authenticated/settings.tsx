@@ -8,11 +8,15 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useProfile } from '@/features/auth/use-profile'
-import { trelloAuthorizeUrl } from '@/features/trello/api'
-import { useBoardConfigs, useDisconnectTrello } from '@/features/trello/use-trello'
+import {
+  useBoardConfigs,
+  useConnectTrello,
+  useDisconnectTrello,
+} from '@/features/trello/use-trello'
 import { useDisableWebhooks, useEnableWebhooks } from '@/features/trello/use-webhooks'
-import { env } from '@/lib/env'
-import { supabase } from '@/lib/supabase'
+import { resetTrello } from '@/features/trello/mock-store'
+import { updateProfile } from '@/lib/mock/api'
+import { resetDb } from '@/lib/mock/db'
 import { useUiStore } from '@/stores/ui'
 
 export const Route = createFileRoute('/_authenticated/settings')({
@@ -26,6 +30,7 @@ function SettingsPage() {
   const toggleScanlines = useUiStore((s) => s.toggleScanlines)
   const { data: profile } = useProfile(user.id)
   const { data: configs } = useBoardConfigs(user.id)
+  const connectTrello = useConnectTrello(user.id)
   const disconnectTrello = useDisconnectTrello(user.id)
   const enableWebhooks = useEnableWebhooks(user.id)
   const disableWebhooks = useDisableWebhooks(user.id)
@@ -48,10 +53,7 @@ function SettingsPage() {
               ? `Webhook ativado em ${created} ${created === 1 ? 'board' : 'boards'} — XP em tempo real, sem o app aberto.`
               : 'Todos os boards gamificados já têm webhook.',
           ),
-        onError: () =>
-          toast.error(
-            'O Trello recusou o registro. A Edge Function está deployada? (ver README, Fase 9)',
-          ),
+        onError: () => toast.error('Não foi possível ativar o webhook. Tente de novo.'),
       },
     )
   }
@@ -74,14 +76,13 @@ function SettingsPage() {
       return
     }
     setSavingKey(true)
-    const { error } = await supabase
-      .from('profiles')
-      .update({ ai_api_key: value })
-      .eq('id', user.id)
-    setSavingKey(false)
-    if (error) {
-      toast.error('Não foi possível salvar a chave. A migration da Fase 9 já rodou?')
+    try {
+      await updateProfile(user.id, { ai_api_key: value })
+    } catch {
+      toast.error('Não foi possível salvar a chave.')
       return
+    } finally {
+      setSavingKey(false)
     }
     setAiKey('')
     void queryClient.invalidateQueries({ queryKey: ['profile', user.id] })
@@ -89,8 +90,9 @@ function SettingsPage() {
   }
 
   const handleRemoveAiKey = async () => {
-    const { error } = await supabase.from('profiles').update({ ai_api_key: null }).eq('id', user.id)
-    if (error) {
+    try {
+      await updateProfile(user.id, { ai_api_key: null })
+    } catch {
       toast.error('Não foi possível remover a chave.')
       return
     }
@@ -99,7 +101,18 @@ function SettingsPage() {
   }
 
   const handleReconnect = () => {
-    window.location.href = trelloAuthorizeUrl(`${window.location.origin}/trello-callback`)
+    connectTrello.mutate(undefined, {
+      onSuccess: (me) => toast.success(`Trello conectado como @${me.username}.`),
+      onError: () => toast.error('Não foi possível conectar o Trello. Tente de novo.'),
+    })
+  }
+
+  const handleResetDemo = () => {
+    if (!window.confirm('Apagar todo o seu progresso e voltar aos dados de exemplo?')) return
+    resetDb()
+    resetTrello()
+    void queryClient.resetQueries()
+    toast.success('Dados de exemplo restaurados.')
   }
 
   const handleDisconnect = () => {
@@ -140,39 +153,31 @@ function SettingsPage() {
         <p className="mt-2 text-sm text-ink-dim">
           {trelloConnected
             ? 'Cards que chegam nas listas "Concluído" dos boards gamificados viram XP a cada sincronização (60s com a aba aberta).'
-            : 'Conecte para transformar cards concluídos em XP. O token fica protegido por RLS — só você lê.'}
+            : 'Conecte para transformar cards concluídos em XP. Modo demonstração: os boards são de exemplo e ficam salvos no seu navegador.'}
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
-          {env.VITE_TRELLO_API_KEY ? (
+          <Button
+            size="sm"
+            variant={trelloConnected ? 'outline' : 'default'}
+            disabled={connectTrello.isPending}
+            onClick={handleReconnect}
+          >
+            {trelloConnected ? 'Reconectar' : 'Conectar Trello'}
+          </Button>
+          {trelloConnected && (
             <>
-              <Button
-                size="sm"
-                variant={trelloConnected ? 'outline' : 'default'}
-                onClick={handleReconnect}
-              >
-                {trelloConnected ? 'Reconectar' : 'Conectar Trello'}
+              <Button asChild variant="ghost" size="sm">
+                <Link to="/boards">Configurar boards</Link>
               </Button>
-              {trelloConnected && (
-                <>
-                  <Button asChild variant="ghost" size="sm">
-                    <Link to="/boards">Configurar boards</Link>
-                  </Button>
-                  <Button
-                    variant="destructive"
-                    size="sm"
-                    disabled={disconnectTrello.isPending}
-                    onClick={handleDisconnect}
-                  >
-                    Desconectar
-                  </Button>
-                </>
-              )}
+              <Button
+                variant="destructive"
+                size="sm"
+                disabled={disconnectTrello.isPending}
+                onClick={handleDisconnect}
+              >
+                Desconectar
+              </Button>
             </>
-          ) : (
-            <p className="text-sm text-ink-dim">
-              Preencha <span className="font-mono text-ink">VITE_TRELLO_API_KEY</span> no{' '}
-              <span className="font-mono text-ink">.env</span> para habilitar (ver README).
-            </p>
           )}
         </div>
       </HudPanel>
@@ -192,9 +197,9 @@ function SettingsPage() {
             )}
           </p>
           <p className="mt-2 text-sm text-ink-dim">
-            Com o webhook, o Trello avisa o servidor na hora — cards e checklists pontuam mesmo com
-            o app fechado. Exige a Edge Function deployada no Supabase (passo a passo no README,
-            Fase 9). A idempotência garante que webhook + polling juntos nunca duplicam XP.
+            Com o webhook, o Trello avisa na hora e cards e checklists pontuam sem esperar o
+            polling. No modo demonstração ele é simulado. A idempotência garante que webhook +
+            polling juntos nunca duplicam XP.
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
             <Button
@@ -233,7 +238,7 @@ function SettingsPage() {
         <p className="mt-2 text-sm text-ink-dim">
           Converse com o Arquiteto de verdade usando a SUA chave da API da Anthropic
           (console.anthropic.com). É o único módulo com custo real — cobrado direto na sua conta,
-          por uso. A chave fica no seu profile, protegida por RLS.
+          por uso. A chave fica salva só neste navegador.
         </p>
         {profile?.ai_api_key ? (
           <div className="mt-4">
@@ -264,9 +269,14 @@ function SettingsPage() {
       <HudPanel>
         <h2 className="font-display text-lg font-semibold tracking-wide text-ink">Conta</h2>
         <p className="mt-1 text-sm text-ink-dim">
-          Sessão via Google (Supabase Auth). Para sair, use o botão no topo da tela. Preferência de
-          ranking público fica na Arena Global.
+          Modo demonstração: não há servidor, e seu progresso fica salvo só neste navegador. Para
+          sair, use o botão no topo da tela. Preferência de ranking público fica na Arena Global.
         </p>
+        <div className="mt-4">
+          <Button variant="destructive" size="sm" onClick={handleResetDemo}>
+            Restaurar dados de exemplo
+          </Button>
+        </div>
       </HudPanel>
     </div>
   )

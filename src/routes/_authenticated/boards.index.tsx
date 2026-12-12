@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, createFileRoute } from '@tanstack/react-router'
-import { ExternalLink, SquareKanban } from 'lucide-react'
+import { SquareKanban } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { HudPanel } from '@/components/hud/hud-panel'
@@ -9,14 +9,14 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useProfile } from '@/features/auth/use-profile'
-import { trelloAuthorizeUrl, type TrelloBoard } from '@/features/trello/api'
+import type { TrelloBoard } from '@/features/trello/api'
 import {
   useBoardConfigs,
+  useConnectTrello,
   useSaveBoardConfig,
   useTrelloBoards,
   useTrelloLists,
 } from '@/features/trello/use-trello'
-import { env } from '@/lib/env'
 import type { BoardConfigRow } from '@/lib/database.types'
 
 export const Route = createFileRoute('/_authenticated/boards/')({
@@ -29,24 +29,13 @@ function BoardsPage() {
   const { data: configs } = useBoardConfigs(user.id)
   const token = profile?.trello_token ?? null
   const boards = useTrelloBoards(token)
+  const connectTrello = useConnectTrello(user.id)
 
   const handleConnect = () => {
-    window.location.href = trelloAuthorizeUrl(`${window.location.origin}/trello-callback`)
-  }
-
-  if (!env.VITE_TRELLO_API_KEY) {
-    return (
-      <HudPanel tone="magenta">
-        <h2 className="font-display text-lg font-semibold tracking-wide text-ink">
-          Falta a API key do Trello
-        </h2>
-        <p className="mt-1 text-sm text-ink-dim">
-          Preencha <span className="font-mono text-ink">VITE_TRELLO_API_KEY</span> no seu{' '}
-          <span className="font-mono text-ink">.env</span> (crie um Power-Up em
-          trello.com/power-ups/admin — passo a passo no README) e reinicie o dev server.
-        </p>
-      </HudPanel>
-    )
+    connectTrello.mutate(undefined, {
+      onSuccess: (me) => toast.success(`Trello conectado como @${me.username}.`),
+      onError: () => toast.error('Não foi possível conectar o Trello. Tente de novo.'),
+    })
   }
 
   if (!token) {
@@ -60,11 +49,11 @@ function BoardsPage() {
           Autorize o acesso, escolha quais boards gamificar e qual lista representa
           &quot;Concluído&quot; — cada card que chegar lá vira XP automaticamente.
         </p>
-        <Button className="mt-6" onClick={handleConnect}>
-          Conectar Trello
+        <Button className="mt-6" disabled={connectTrello.isPending} onClick={handleConnect}>
+          {connectTrello.isPending ? 'Conectando…' : 'Conectar Trello'}
         </Button>
         <p className="mt-3 font-mono text-[10px] tracking-wider text-ink-dim">
-          token guardado com RLS // só você lê
+          modo demonstração // boards de exemplo salvos no seu navegador
         </p>
       </HudPanel>
     )
@@ -163,11 +152,6 @@ function BoardConfigCard({
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
-          <Button asChild variant="ghost" size="icon" aria-label={`Abrir ${board.name} no Trello`}>
-            <a href={board.url} target="_blank" rel="noreferrer">
-              <ExternalLink />
-            </a>
-          </Button>
           <Button asChild size="sm">
             <Link to="/boards/$boardId" params={{ boardId: board.id }}>
               Abrir board

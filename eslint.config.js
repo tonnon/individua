@@ -5,7 +5,7 @@ import reactRefresh from 'eslint-plugin-react-refresh'
 import tseslint from 'typescript-eslint'
 
 export default tseslint.config(
-  { ignores: ['dist', 'src/routeTree.gen.ts', 'supabase/functions'] },
+  { ignores: ['dist', 'src/routeTree.gen.ts'] },
   {
     files: ['**/*.{ts,tsx}'],
     extends: [

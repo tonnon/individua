@@ -12,10 +12,8 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as AuthenticatedWhatsNewRouteImport } from './routes/_authenticated/whats-new'
 import { Route as AuthenticatedVirtuesRouteImport } from './routes/_authenticated/virtues'
-import { Route as AuthenticatedTrelloCallbackRouteImport } from './routes/_authenticated/trello-callback'
 import { Route as AuthenticatedSupportRouteImport } from './routes/_authenticated/support'
 import { Route as AuthenticatedStoreRouteImport } from './routes/_authenticated/store'
 import { Route as AuthenticatedSkillTreeRouteImport } from './routes/_authenticated/skill-tree'
@@ -55,11 +53,6 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AuthCallbackRoute = AuthCallbackRouteImport.update({
-  id: '/auth/callback',
-  path: '/auth/callback',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const AuthenticatedWhatsNewRoute = AuthenticatedWhatsNewRouteImport.update({
   id: '/whats-new',
   path: '/whats-new',
@@ -70,12 +63,6 @@ const AuthenticatedVirtuesRoute = AuthenticatedVirtuesRouteImport.update({
   path: '/virtues',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
-const AuthenticatedTrelloCallbackRoute =
-  AuthenticatedTrelloCallbackRouteImport.update({
-    id: '/trello-callback',
-    path: '/trello-callback',
-    getParentRoute: () => AuthenticatedRoute,
-  } as any)
 const AuthenticatedSupportRoute = AuthenticatedSupportRouteImport.update({
   id: '/support',
   path: '/support',
@@ -227,10 +214,8 @@ export interface FileRoutesByFullPath {
   '/skill-tree': typeof AuthenticatedSkillTreeRoute
   '/store': typeof AuthenticatedStoreRoute
   '/support': typeof AuthenticatedSupportRoute
-  '/trello-callback': typeof AuthenticatedTrelloCallbackRoute
   '/virtues': typeof AuthenticatedVirtuesRoute
   '/whats-new': typeof AuthenticatedWhatsNewRoute
-  '/auth/callback': typeof AuthCallbackRoute
   '/boards/$boardId': typeof AuthenticatedBoardsBoardIdRoute
   '/boards/': typeof AuthenticatedBoardsIndexRoute
 }
@@ -259,10 +244,8 @@ export interface FileRoutesByTo {
   '/skill-tree': typeof AuthenticatedSkillTreeRoute
   '/store': typeof AuthenticatedStoreRoute
   '/support': typeof AuthenticatedSupportRoute
-  '/trello-callback': typeof AuthenticatedTrelloCallbackRoute
   '/virtues': typeof AuthenticatedVirtuesRoute
   '/whats-new': typeof AuthenticatedWhatsNewRoute
-  '/auth/callback': typeof AuthCallbackRoute
   '/boards/$boardId': typeof AuthenticatedBoardsBoardIdRoute
   '/boards': typeof AuthenticatedBoardsIndexRoute
 }
@@ -293,10 +276,8 @@ export interface FileRoutesById {
   '/_authenticated/skill-tree': typeof AuthenticatedSkillTreeRoute
   '/_authenticated/store': typeof AuthenticatedStoreRoute
   '/_authenticated/support': typeof AuthenticatedSupportRoute
-  '/_authenticated/trello-callback': typeof AuthenticatedTrelloCallbackRoute
   '/_authenticated/virtues': typeof AuthenticatedVirtuesRoute
   '/_authenticated/whats-new': typeof AuthenticatedWhatsNewRoute
-  '/auth/callback': typeof AuthCallbackRoute
   '/_authenticated/boards/$boardId': typeof AuthenticatedBoardsBoardIdRoute
   '/_authenticated/boards/': typeof AuthenticatedBoardsIndexRoute
 }
@@ -327,10 +308,8 @@ export interface FileRouteTypes {
     | '/skill-tree'
     | '/store'
     | '/support'
-    | '/trello-callback'
     | '/virtues'
     | '/whats-new'
-    | '/auth/callback'
     | '/boards/$boardId'
     | '/boards/'
   fileRoutesByTo: FileRoutesByTo
@@ -359,10 +338,8 @@ export interface FileRouteTypes {
     | '/skill-tree'
     | '/store'
     | '/support'
-    | '/trello-callback'
     | '/virtues'
     | '/whats-new'
-    | '/auth/callback'
     | '/boards/$boardId'
     | '/boards'
   id:
@@ -392,10 +369,8 @@ export interface FileRouteTypes {
     | '/_authenticated/skill-tree'
     | '/_authenticated/store'
     | '/_authenticated/support'
-    | '/_authenticated/trello-callback'
     | '/_authenticated/virtues'
     | '/_authenticated/whats-new'
-    | '/auth/callback'
     | '/_authenticated/boards/$boardId'
     | '/_authenticated/boards/'
   fileRoutesById: FileRoutesById
@@ -404,7 +379,6 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRoute: typeof AuthenticatedRouteWithChildren
   LoginRoute: typeof LoginRoute
-  AuthCallbackRoute: typeof AuthCallbackRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -430,13 +404,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/auth/callback': {
-      id: '/auth/callback'
-      path: '/auth/callback'
-      fullPath: '/auth/callback'
-      preLoaderRoute: typeof AuthCallbackRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/_authenticated/whats-new': {
       id: '/_authenticated/whats-new'
       path: '/whats-new'
@@ -449,13 +416,6 @@ declare module '@tanstack/react-router' {
       path: '/virtues'
       fullPath: '/virtues'
       preLoaderRoute: typeof AuthenticatedVirtuesRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/trello-callback': {
-      id: '/_authenticated/trello-callback'
-      path: '/trello-callback'
-      fullPath: '/trello-callback'
-      preLoaderRoute: typeof AuthenticatedTrelloCallbackRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/support': {
@@ -652,7 +612,6 @@ interface AuthenticatedRouteChildren {
   AuthenticatedSkillTreeRoute: typeof AuthenticatedSkillTreeRoute
   AuthenticatedStoreRoute: typeof AuthenticatedStoreRoute
   AuthenticatedSupportRoute: typeof AuthenticatedSupportRoute
-  AuthenticatedTrelloCallbackRoute: typeof AuthenticatedTrelloCallbackRoute
   AuthenticatedVirtuesRoute: typeof AuthenticatedVirtuesRoute
   AuthenticatedWhatsNewRoute: typeof AuthenticatedWhatsNewRoute
   AuthenticatedBoardsBoardIdRoute: typeof AuthenticatedBoardsBoardIdRoute
@@ -682,7 +641,6 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedSkillTreeRoute: AuthenticatedSkillTreeRoute,
   AuthenticatedStoreRoute: AuthenticatedStoreRoute,
   AuthenticatedSupportRoute: AuthenticatedSupportRoute,
-  AuthenticatedTrelloCallbackRoute: AuthenticatedTrelloCallbackRoute,
   AuthenticatedVirtuesRoute: AuthenticatedVirtuesRoute,
   AuthenticatedWhatsNewRoute: AuthenticatedWhatsNewRoute,
   AuthenticatedBoardsBoardIdRoute: AuthenticatedBoardsBoardIdRoute,
@@ -697,7 +655,6 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRoute: AuthenticatedRouteWithChildren,
   LoginRoute: LoginRoute,
-  AuthCallbackRoute: AuthCallbackRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

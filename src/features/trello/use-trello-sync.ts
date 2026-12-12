@@ -11,7 +11,7 @@ import {
   isDoneListArrival,
 } from '@/features/gamification/engine/trello'
 import { getBoardActions, getBoardChecklists, getCard, getClosedCards } from '@/features/trello/api'
-import { supabase } from '@/lib/supabase'
+import { knownTrelloKeys, recordActivity, syncAchievements } from '@/lib/mock/api'
 import type { BoardConfigRow } from '@/lib/database.types'
 
 const SYNC_INTERVAL_MS = 60_000
@@ -34,22 +34,6 @@ interface XpEvent {
   highPriorityLabels?: number
   /** conclusões via action precisam buscar o card p/ bônus */
   needsCardFetch: boolean
-}
-
-/** `.in()` com listas grandes: consulta em lotes. */
-async function fetchKnownKeys(keys: string[]): Promise<Set<string>> {
-  const known = new Set<string>()
-  for (let i = 0; i < keys.length; i += 150) {
-    const batch = keys.slice(i, i + 150)
-    const { data } = await supabase
-      .from('activities')
-      .select('trello_action_id')
-      .in('trello_action_id', batch)
-    for (const row of data ?? []) {
-      if (row.trello_action_id) known.add(row.trello_action_id)
-    }
-  }
-  return known
 }
 
 /**
@@ -123,9 +107,9 @@ async function syncBoards(token: string, configs: BoardConfigRow[]): Promise<Syn
     const events = await collectBoardEvents(config.trello_board_id, config.done_list_id, token)
     if (events.length === 0) continue
 
-    // pré-filtro barato: pula tudo que já foi registrado (idempotência
-    // final continua no ON CONFLICT do RPC)
-    const known = await fetchKnownKeys(events.map((e) => e.key))
+    // pré-filtro barato: pula tudo que já foi registrado (a idempotência
+    // final continua em recordActivity)
+    const known = await knownTrelloKeys(events.map((e) => e.key))
 
     for (const event of events) {
       if (known.has(event.key)) continue
@@ -159,20 +143,19 @@ async function syncBoards(token: string, configs: BoardConfigRow[]): Promise<Syn
         coins = completion.coins
       }
 
-      const { data, error } = await supabase.rpc('record_activity', {
-        p_source: 'trello',
-        p_trello_action_id: event.key,
-        p_mission_id: null,
-        p_trello_board_id: config.trello_board_id,
-        p_card_id: event.cardId,
-        p_card_name: event.cardName,
-        p_type: event.type,
-        p_xp: xp,
-        p_coins: coins,
-        p_virtue_deltas: {},
+      const activity = await recordActivity({
+        source: 'trello',
+        trelloActionId: event.key,
+        missionId: null,
+        trelloBoardId: config.trello_board_id,
+        cardId: event.cardId,
+        cardName: event.cardName,
+        type: event.type,
+        xp,
+        coins,
+        virtueDeltas: {},
       })
-      if (error) throw error
-      if (data) {
+      if (activity) {
         processed += 1
         xpAwarded += xp
       }
@@ -206,8 +189,8 @@ export function useTrelloSync(
         void queryClient.invalidateQueries({ queryKey: ['profile', userId] })
         void queryClient.invalidateQueries({ queryKey: ['activities', userId] })
         // conquistas podem ter destravado (ex.: multi-board)
-        void supabase.rpc('sync_achievements').then(({ data }) => {
-          if (data && data.length > 0) {
+        void syncAchievements().then((newCodes) => {
+          if (newCodes.length > 0) {
             void queryClient.invalidateQueries({ queryKey: ['user-achievements', userId] })
             void queryClient.invalidateQueries({ queryKey: ['profile', userId] })
           }

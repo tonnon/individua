@@ -1,4 +1,4 @@
-import type { User } from '@supabase/supabase-js'
+import type { AuthUser } from '@/features/auth/api'
 import { useNavigate, useRouterState } from '@tanstack/react-router'
 import { LogOut, Menu } from 'lucide-react'
 import { toast } from 'sonner'
@@ -12,7 +12,7 @@ import { useProfile } from '@/features/auth/use-profile'
 import { rankForLevel, xpToLevel } from '@/features/gamification/engine/xp-curve'
 import { useUiStore } from '@/stores/ui'
 
-export function Topbar({ user }: { user: User }) {
+export function Topbar({ user }: { user: AuthUser }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname })
   const setSidebarOpen = useUiStore((s) => s.setSidebarOpen)
   const navigate = useNavigate()

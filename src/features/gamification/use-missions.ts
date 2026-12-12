@@ -1,22 +1,13 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { computeCompletion } from '@/features/gamification/engine/completion'
-import { supabase } from '@/lib/supabase'
+import { createMission, deleteMission, listPendingMissions, recordActivity } from '@/lib/mock/api'
 import type { MissionRecurrence, MissionRow, VirtueMap } from '@/lib/database.types'
 
 export function missionsQueryOptions(userId: string) {
   return queryOptions({
     queryKey: ['missions', userId],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('missions')
-        .select('*')
-        .eq('user_id', userId)
-        .eq('status', 'pending')
-        .order('created_at', { ascending: false })
-      if (error) throw error
-      return data
-    },
+    queryFn: () => listPendingMissions(userId),
   })
 }
 
@@ -37,9 +28,8 @@ export interface NewMissionInput {
 export function useCreateMission(userId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (input: NewMissionInput) => {
-      const { error } = await supabase.from('missions').insert({
-        user_id: userId,
+    mutationFn: (input: NewMissionInput) =>
+      createMission(userId, {
         title: input.title,
         description: input.description,
         virtue_weights: input.virtueWeights,
@@ -47,9 +37,7 @@ export function useCreateMission(userId: string) {
         coin_base: input.coinBase,
         recurrence: input.recurrence,
         due_at: input.dueAt,
-      })
-      if (error) throw error
-    },
+      }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['missions', userId] })
     },
@@ -59,10 +47,7 @@ export function useCreateMission(userId: string) {
 export function useDeleteMission(userId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (missionId: string) => {
-      const { error } = await supabase.from('missions').delete().eq('id', missionId)
-      if (error) throw error
-    },
+    mutationFn: (missionId: string) => deleteMission(missionId),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['missions', userId] })
     },
@@ -86,21 +71,20 @@ export function useCompleteMission(userId: string) {
         dueAt: mission.due_at,
         completedAt: new Date(),
       })
-      const { data, error } = await supabase.rpc('record_activity', {
-        p_source: 'manual',
-        p_trello_action_id: null,
-        p_mission_id: mission.id,
-        p_trello_board_id: null,
-        p_card_id: mission.id,
-        p_card_name: mission.title,
-        p_type: 'mission_completed',
-        p_xp: completion.xp,
-        p_coins: completion.coins,
-        p_virtue_deltas: completion.virtueDeltas,
+      const activity = await recordActivity({
+        source: 'manual',
+        trelloActionId: null,
+        missionId: mission.id,
+        trelloBoardId: null,
+        cardId: mission.id,
+        cardName: mission.title,
+        type: 'mission_completed',
+        xp: completion.xp,
+        coins: completion.coins,
+        virtueDeltas: completion.virtueDeltas,
       })
-      if (error) throw error
       return {
-        alreadyCompleted: data === null,
+        alreadyCompleted: activity === null,
         xpAwarded: completion.xp,
         coinsAwarded: completion.coins,
       }

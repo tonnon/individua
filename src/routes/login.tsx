@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { createFileRoute, redirect } from '@tanstack/react-router'
+import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router'
 import { Flame, Trophy, Zap } from 'lucide-react'
 import { toast } from 'sonner'
 
@@ -18,15 +18,17 @@ export const Route = createFileRoute('/login')({
 })
 
 function LoginPage() {
+  const navigate = useNavigate()
   const [entrando, setEntrando] = useState(false)
 
   const handleGoogleLogin = async () => {
     setEntrando(true)
     try {
+      // login simulado: cria a sessão local e vai direto para a página inicial
       await signInWithGoogle()
-      // o browser navega para o Google; nada mais a fazer aqui
+      await navigate({ to: '/', replace: true })
     } catch {
-      toast.error('Não foi possível iniciar o login. Verifique a conexão e tente de novo.')
+      toast.error('Não foi possível entrar. Tente de novo.')
       setEntrando(false)
     }
   }
@@ -73,7 +75,7 @@ function LoginPage() {
           onClick={() => void handleGoogleLogin()}
         >
           <GoogleIcon />
-          {entrando ? 'Abrindo o Google…' : 'Entrar com Google'}
+          {entrando ? 'Entrando…' : 'Entrar com Google'}
         </Button>
 
         <p className="mt-4 font-mono text-xs text-ink-dim">

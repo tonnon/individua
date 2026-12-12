@@ -1,18 +1,11 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
-import { supabase } from '@/lib/supabase'
+import { getLeaderboard, getMyRank, updateProfile } from '@/lib/mock/api'
 
 export function leaderboardQueryOptions(limit = 50) {
   return queryOptions({
     queryKey: ['leaderboard', limit],
-    queryFn: async () => {
-      const { data, error } = await supabase.rpc('get_leaderboard', {
-        p_limit: limit,
-        p_offset: 0,
-      })
-      if (error) throw error
-      return data ?? []
-    },
+    queryFn: () => getLeaderboard(limit, 0),
     staleTime: 60_000,
   })
 }
@@ -20,11 +13,7 @@ export function leaderboardQueryOptions(limit = 50) {
 export function myRankQueryOptions() {
   return queryOptions({
     queryKey: ['my-rank'],
-    queryFn: async () => {
-      const { data, error } = await supabase.rpc('get_my_rank', {})
-      if (error) throw error
-      return data
-    },
+    queryFn: getMyRank,
     staleTime: 60_000,
   })
 }
@@ -41,13 +30,7 @@ export function useMyRank() {
 export function useSetLeaderboardOptIn(userId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (optIn: boolean) => {
-      const { error } = await supabase
-        .from('profiles')
-        .update({ leaderboard_opt_in: optIn })
-        .eq('id', userId)
-      if (error) throw error
-    },
+    mutationFn: (optIn: boolean) => updateProfile(userId, { leaderboard_opt_in: optIn }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['profile', userId] })
       void queryClient.invalidateQueries({ queryKey: ['leaderboard'] })

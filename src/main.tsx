@@ -10,7 +10,7 @@ import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { RouterProvider, createRouter } from '@tanstack/react-router'
 
-import { supabase } from '@/lib/supabase'
+import { onAuthChange } from '@/features/auth/api'
 
 import { routeTree } from './routeTree.gen'
 
@@ -37,7 +37,7 @@ declare module '@tanstack/react-router' {
 
 // login/logout invalidam as rotas (o guard reavalia a sessão);
 // no logout, limpa o cache para não vazar dados entre contas
-supabase.auth.onAuthStateChange((event) => {
+onAuthChange((event) => {
   if (event === 'SIGNED_OUT') {
     queryClient.clear()
   }

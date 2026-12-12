@@ -1,7 +1,7 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
-import { getBoardLists, getMe, getMyBoards } from '@/features/trello/api'
-import { supabase } from '@/lib/supabase'
+import { MOCK_TRELLO_TOKEN, getBoardLists, getMe, getMyBoards } from '@/features/trello/api'
+import { listBoardConfigs, updateProfile, upsertBoardConfig } from '@/lib/mock/api'
 
 /** Boards do usuário no Trello (requer token conectado). */
 export function useTrelloBoards(token: string | null) {
@@ -23,18 +23,14 @@ export function useTrelloLists(boardId: string, token: string | null, enabled: b
   })
 }
 
-/** Salva o token após o retorno do fluxo de autorização. */
+/** Conecta o Trello (simulado): valida o token e guarda no perfil. */
 export function useConnectTrello(userId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (token: string) => {
-      // valida o token e captura o member id numa tacada só
+    mutationFn: async (token?: string) => {
+      token ??= MOCK_TRELLO_TOKEN
       const me = await getMe(token)
-      const { error } = await supabase
-        .from('profiles')
-        .update({ trello_token: token, trello_member_id: me.id })
-        .eq('id', userId)
-      if (error) throw error
+      await updateProfile(userId, { trello_token: token, trello_member_id: me.id })
       return me
     },
     onSuccess: () => {
@@ -46,13 +42,7 @@ export function useConnectTrello(userId: string) {
 export function useDisconnectTrello(userId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async () => {
-      const { error } = await supabase
-        .from('profiles')
-        .update({ trello_token: null, trello_member_id: null })
-        .eq('id', userId)
-      if (error) throw error
-    },
+    mutationFn: () => updateProfile(userId, { trello_token: null, trello_member_id: null }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['profile', userId] })
       void queryClient.removeQueries({ queryKey: ['trello-boards'] })
@@ -63,11 +53,7 @@ export function useDisconnectTrello(userId: string) {
 export function boardConfigsQueryOptions(userId: string) {
   return queryOptions({
     queryKey: ['board-configs', userId],
-    queryFn: async () => {
-      const { data, error } = await supabase.from('boards_config').select('*').eq('user_id', userId)
-      if (error) throw error
-      return data
-    },
+    queryFn: () => listBoardConfigs(userId),
   })
 }
 
@@ -86,20 +72,14 @@ export interface SaveBoardConfigInput {
 export function useSaveBoardConfig(userId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (input: SaveBoardConfigInput) => {
-      const { error } = await supabase.from('boards_config').upsert(
-        {
-          user_id: userId,
-          trello_board_id: input.trelloBoardId,
-          board_name: input.boardName,
-          done_list_id: input.doneListId,
-          xp_multiplier: input.xpMultiplier,
-          active: input.active,
-        },
-        { onConflict: 'user_id,trello_board_id' },
-      )
-      if (error) throw error
-    },
+    mutationFn: (input: SaveBoardConfigInput) =>
+      upsertBoardConfig(userId, {
+        trello_board_id: input.trelloBoardId,
+        board_name: input.boardName,
+        done_list_id: input.doneListId,
+        xp_multiplier: input.xpMultiplier,
+        active: input.active,
+      }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['board-configs', userId] })
     },
